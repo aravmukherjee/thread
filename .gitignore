@@ -2,3 +2,5 @@ node_modules/
 *.db
 .env
 .DS_Store
+*.db-shm
+*.db-wal
