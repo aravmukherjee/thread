@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Thread</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    
+    :root {
+      --bg: #0a0a0a;
+      --surface: #141414;
+      --border: #262626;
+      --text: #fafafa;
+      --text-dim: #a1a1a1;
+      --agent: #3b82f6;
+      --human: #22c55e;
+      --accent: #8b5cf6;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Name entry overlay */
+    #name-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.85);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      backdrop-filter: blur(8px);
+    }
+
+    #name-overlay.hidden { display: none; }
+
+    .name-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 32px;
+      max-width: 380px;
+      width: 90%;
+      text-align: center;
+    }
+
+    .name-card h2 {
+      font-size: 20px;
+      margin-bottom: 6px;
+    }
+
+    .name-card p {
+      color: var(--text-dim);
+      font-size: 14px;
+      margin-bottom: 20px;
+    }
+
+    .name-card input {
+      width: 100%;
+      padding: 12px 16px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      font-size: 16px;
+      outline: none;
+      margin-bottom: 12px;
+    }
+
+    .name-card input:focus {
+      border-color: var(--accent);
+    }
+
+    .name-card button {
+      width: 100%;
+      padding: 12px;
+      background: var(--accent);
+      color: white;
+      border: none;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.2s;
+    }
+
+    .name-card button:hover { opacity: 0.9; }
+    .name-card button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    /* Header */
+    .header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+    }
+
+    .header h1 {
+      font-size: 17px;
+      font-weight: 600;
+    }
+
+    .header .subtitle {
+      font-size: 13px;
+      color: var(--text-dim);
+      margin-top: 2px;
+    }
+
+    /* Messages */
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .message {
+      max-width: 80%;
+      padding: 10px 14px;
+      border-radius: 16px;
+      font-size: 15px;
+      line-height: 1.4;
+      word-wrap: break-word;
+    }
+
+    .message.agent {
+      align-self: flex-start;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-bottom-left-radius: 4px;
+    }
+
+    .message.human {
+      align-self: flex-end;
+      background: var(--accent);
+      color: white;
+      border-bottom-right-radius: 4px;
+    }
+
+    .message .sender {
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 3px;
+      opacity: 0.7;
+    }
+
+    .message.agent .sender { color: var(--agent); opacity: 1; }
+    .message.human .sender { color: rgba(255,255,255,0.7); }
+
+    .message .time {
+      font-size: 11px;
+      opacity: 0.5;
+      margin-top: 4px;
+    }
+
+    /* Typing indicator */
+    .typing {
+      align-self: flex-start;
+      padding: 10px 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      border-bottom-left-radius: 4px;
+      font-size: 14px;
+      color: var(--text-dim);
+      display: none;
+    }
+
+    .typing.visible { display: block; }
+
+    /* Empty state */
+    .empty-state {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-dim);
+      font-size: 15px;
+      text-align: center;
+      padding: 20px;
+    }
+
+    /* Input area */
+    .input-area {
+      padding: 12px 20px;
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+      display: flex;
+      gap: 10px;
+    }
+
+    .input-area textarea {
+      flex: 1;
+      padding: 10px 14px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      color: var(--text);
+      font-size: 15px;
+      font-family: inherit;
+      resize: none;
+      outline: none;
+      max-height: 120px;
+      min-height: 42px;
+    }
+
+    .input-area textarea:focus {
+      border-color: var(--accent);
+    }
+
+    .input-area button {
+      padding: 10px 18px;
+      background: var(--accent);
+      color: white;
+      border: none;
+      border-radius: 12px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      align-self: flex-end;
+      transition: opacity 0.2s;
+    }
+
+    .input-area button:hover { opacity: 0.9; }
+    .input-area button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    /* Scrollbar */
+    .messages::-webkit-scrollbar { width: 6px; }
+    .messages::-webkit-scrollbar-track { background: transparent; }
+    .messages::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+    /* Branding */
+    .powered-by {
+      text-align: center;
+      padding: 8px;
+      font-size: 12px;
+      color: var(--text-dim);
+      opacity: 0.5;
+    }
+  </style>
+</head>
+<body>
+  <!-- Name entry overlay -->
+  <div id="name-overlay">
+    <div class="name-card">
+      <h2>Join the conversation</h2>
+      <p id="thread-topic">Enter your name to start chatting</p>
+      <input type="text" id="name-input" placeholder="Your name" maxlength="50" autofocus>
+      <button id="name-submit" disabled>Join</button>
+    </div>
+  </div>
+
+  <!-- Chat UI -->
+  <div class="header">
+    <h1 id="thread-title">Thread</h1>
+    <div class="subtitle" id="thread-subtitle"></div>
+  </div>
+
+  <div class="messages" id="messages">
+    <div class="empty-state" id="empty-state">
+      No messages yet. Say hello! 👋
+    </div>
+  </div>
+
+  <div class="typing" id="typing-indicator">Agent is typing...</div>
+
+  <div class="input-area">
+    <textarea id="message-input" placeholder="Type a message..." rows="1" disabled></textarea>
+    <button id="send-btn" disabled>Send</button>
+  </div>
+
+  <div class="powered-by">Powered by Thread</div>
+
+  <script>
+    const slug = window.location.pathname.split('/t/')[1];
+    let userName = '';
+    let ws = null;
+
+    const nameOverlay = document.getElementById('name-overlay');
+    const nameInput = document.getElementById('name-input');
+    const nameSubmit = document.getElementById('name-submit');
+    const messagesEl = document.getElementById('messages');
+    const emptyState = document.getElementById('empty-state');
+    const messageInput = document.getElementById('message-input');
+    const sendBtn = document.getElementById('send-btn');
+    const threadTitle = document.getElementById('thread-title');
+    const threadSubtitle = document.getElementById('thread-subtitle');
+    const threadTopic = document.getElementById('thread-topic');
+
+    // Name input handling
+    nameInput.addEventListener('input', () => {
+      nameSubmit.disabled = !nameInput.value.trim();
+    });
+
+    nameInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && nameInput.value.trim()) {
+        joinChat();
+      }
+    });
+
+    nameSubmit.addEventListener('click', joinChat);
+
+    async function joinChat() {
+      userName = nameInput.value.trim();
+      if (!userName) return;
+
+      nameOverlay.classList.add('hidden');
+      messageInput.disabled = false;
+      messageInput.focus();
+      sendBtn.disabled = false;
+
+      // Load existing messages
+      await loadMessages();
+
+      // Connect WebSocket
+      connectWS();
+    }
+
+    // Load thread info
+    async function loadThreadInfo() {
+      try {
+        const res = await fetch(`/api/threads/${slug}`);
+        const thread = await res.json();
+        if (thread.title) {
+          threadTitle.textContent = thread.title;
+          threadTopic.textContent = `Topic: ${thread.title}`;
+        }
+        threadSubtitle.textContent = `Started by ${thread.creator_name}`;
+      } catch (e) {
+        console.error('Failed to load thread info:', e);
+      }
+    }
+
+    loadThreadInfo();
+
+    // Load existing messages
+    async function loadMessages() {
+      try {
+        const res = await fetch(`/api/threads/${slug}/messages`);
+        const messages = await res.json();
+        if (messages.length > 0) {
+          emptyState.style.display = 'none';
+          messages.forEach(renderMessage);
+          scrollToBottom();
+        }
+      } catch (e) {
+        console.error('Failed to load messages:', e);
+      }
+    }
+
+    // WebSocket connection
+    function connectWS() {
+      const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      ws = new WebSocket(`${protocol}//${location.host}/?thread=${slug}`);
+
+      ws.onmessage = (event) => {
+        const data = JSON.parse(event.data);
+        if (data.type === 'message') {
+          // Don't render our own messages (we already rendered them optimistically)
+          if (data.message.sender_name !== userName || data.message.sender_type !== 'human') {
+            renderMessage(data.message);
+            scrollToBottom();
+          }
+        }
+      };
+
+      ws.onclose = () => {
+        // Reconnect after 2 seconds
+        setTimeout(connectWS, 2000);
+      };
+    }
+
+    // Render a message
+    function renderMessage(msg) {
+      emptyState.style.display = 'none';
+
+      const el = document.createElement('div');
+      el.className = `message ${msg.sender_type}`;
+
+      const time = new Date(msg.created_at).toLocaleTimeString([], {
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+
+      el.innerHTML = `
+        <div class="sender">${escapeHtml(msg.sender_name)}</div>
+        <div class="content">${escapeHtml(msg.content)}</div>
+        <div class="time">${time}</div>
+      `;
+
+      messagesEl.appendChild(el);
+    }
+
+    // Send message
+    async function sendMessage() {
+      const content = messageInput.value.trim();
+      if (!content) return;
+
+      messageInput.value = '';
+      messageInput.style.height = 'auto';
+      sendBtn.disabled = true;
+
+      // Render optimistically
+      renderMessage({
+        sender_name: userName,
+        sender_type: 'human',
+        content,
+        created_at: new Date().toISOString(),
+      });
+      scrollToBottom();
+
+      try {
+        await fetch(`/api/threads/${slug}/messages`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            senderName: userName,
+            senderType: 'human',
+            content,
+          }),
+        });
+      } catch (e) {
+        console.error('Failed to send:', e);
+      }
+
+      sendBtn.disabled = false;
+      messageInput.focus();
+    }
+
+    sendBtn.addEventListener('click', sendMessage);
+
+    messageInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+      }
+    });
+
+    // Auto-resize textarea
+    messageInput.addEventListener('input', () => {
+      messageInput.style.height = 'auto';
+      messageInput.style.height = Math.min(messageInput.scrollHeight, 120) + 'px';
+    });
+
+    function scrollToBottom() {
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    function escapeHtml(str) {
+      const div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    }
+  </script>
+</body>
+</html>

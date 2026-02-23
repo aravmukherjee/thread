@@ -1,0 +1,21 @@
+{
+  "name": "thread",
+  "version": "0.1.0",
+  "description": "Give your AI agent a voice. Let it talk to people for you.",
+  "main": "server/index.js",
+  "type": "module",
+  "scripts": {
+    "dev": "node server/index.js",
+    "mcp": "node mcp/index.js"
+  },
+  "keywords": ["mcp", "ai", "agent", "chat", "relay"],
+  "author": "Arav Mukherjee",
+  "license": "MIT",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.0.0",
+    "better-sqlite3": "^11.0.0",
+    "express": "^4.18.0",
+    "uuid": "^9.0.0",
+    "ws": "^8.16.0"
+  }
+}
