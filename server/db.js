@@ -24,7 +24,8 @@ db.exec(`
   );
 
   CREATE TABLE IF NOT EXISTS messages (
-    id TEXT PRIMARY KEY,
+    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+    id TEXT UNIQUE NOT NULL,
     thread_id TEXT NOT NULL REFERENCES threads(id),
     sender_name TEXT NOT NULL,
     sender_type TEXT NOT NULL CHECK(sender_type IN ('agent', 'human')),
@@ -32,7 +33,8 @@ db.exec(`
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
-  CREATE INDEX IF NOT EXISTS idx_messages_thread ON messages(thread_id, created_at);
+  CREATE INDEX IF NOT EXISTS idx_messages_thread ON messages(thread_id, seq);
+  CREATE INDEX IF NOT EXISTS idx_messages_id ON messages(id);
   CREATE INDEX IF NOT EXISTS idx_threads_slug ON threads(slug);
 `);
 
@@ -88,29 +90,29 @@ export function addMessage({ threadId, senderName, senderType, content }) {
 export function getMessages(threadId, { since, limit = 100 } = {}) {
   if (since) {
     return db.prepare(`
-      SELECT * FROM messages WHERE thread_id = ? AND created_at > ? ORDER BY created_at ASC LIMIT ?
+      SELECT * FROM messages WHERE thread_id = ? AND created_at > ? ORDER BY seq ASC LIMIT ?
     `).all(threadId, since, limit);
   }
   return db.prepare(`
-    SELECT * FROM messages WHERE thread_id = ? ORDER BY created_at ASC LIMIT ?
+    SELECT * FROM messages WHERE thread_id = ? ORDER BY seq ASC LIMIT ?
   `).all(threadId, limit);
 }
 
 export function getLatestHumanMessage(threadId, afterMessageId) {
   if (afterMessageId) {
-    const afterMsg = db.prepare(`SELECT created_at FROM messages WHERE id = ?`).get(afterMessageId);
+    const afterMsg = db.prepare(`SELECT seq FROM messages WHERE id = ?`).get(afterMessageId);
     if (afterMsg) {
       return db.prepare(`
         SELECT * FROM messages 
-        WHERE thread_id = ? AND sender_type = 'human' AND created_at > ?
-        ORDER BY created_at ASC LIMIT 1
-      `).get(threadId, afterMsg.created_at);
+        WHERE thread_id = ? AND sender_type = 'human' AND seq > ?
+        ORDER BY seq ASC LIMIT 1
+      `).get(threadId, afterMsg.seq);
     }
   }
   return db.prepare(`
     SELECT * FROM messages 
     WHERE thread_id = ? AND sender_type = 'human'
-    ORDER BY created_at DESC LIMIT 1
+    ORDER BY seq DESC LIMIT 1
   `).get(threadId);
 }
 
